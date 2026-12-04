@@ -526,7 +526,10 @@ export function createAudio({
         );
         trackCached = cached;
         if (trackBlobUrl) URL.revokeObjectURL(trackBlobUrl);
-        trackBlobUrl = URL.createObjectURL(blob);
+        // GitHub Pages serves .mp3 as audio/mp3; normalize for the media element.
+        trackBlobUrl = URL.createObjectURL(
+          new Blob([arrayBuffer], { type: 'audio/mpeg' }),
+        );
         trackAudio.src = trackBlobUrl;
         trackAudio.load();
         trackStatus = 'ready';
