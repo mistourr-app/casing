@@ -72,6 +72,7 @@ export function createApp(root) {
   const audio = createAudio({
     getSettings: () => settings,
     trackUrl: new URL('./assets/audio/moby/ana.mp3', document.baseURI).href,
+    onStatus: () => syncMusicStatus(),
   });
   const settingButtons = [...root.querySelectorAll('.setting[data-setting]')];
   const volumeInputs = [...root.querySelectorAll('input[data-setting="volume"]')];
@@ -354,6 +355,23 @@ export function createApp(root) {
     }
   }
 
+  function syncMusicStatus() {
+    let text;
+    if (!settings.music || !settings.sound) {
+      text = COPY.musicStatus.off;
+    } else {
+      const trackStatus = audio.getState().track.status;
+      if (trackStatus === 'ready') text = COPY.musicStatus.ready;
+      else if (trackStatus === 'loading' || trackStatus === 'idle') {
+        text = COPY.musicStatus.loading;
+      } else {
+        text = COPY.musicStatus.fallback;
+      }
+    }
+    setText(root, '#game-music-status', text);
+    setText(root, '#home-music-status', text);
+  }
+
   function syncSettingsUI() {
     for (const button of settingButtons) {
       const key = button.dataset.setting;
@@ -369,6 +387,7 @@ export function createApp(root) {
       const output = root.querySelector(`#${input.id}-value`);
       if (output) output.textContent = String(settings.volume);
     }
+    syncMusicStatus();
   }
 
   function togglePlayerSetting(key) {

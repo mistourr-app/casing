@@ -114,6 +114,7 @@ export function createAudio({
   getSettings = () => ({ sound: true, music: true, haptics: true }),
   createContext = null,
   trackUrl = null,
+  onStatus = null,
 } = {}) {
   let ctx = null;
   let sfxBus = null;
@@ -412,7 +413,12 @@ export function createAudio({
     trackPauseTimer = window.setTimeout(() => {
       trackPauseTimer = null;
       if (trackAudio) trackAudio.pause();
+      notifyStatus();
     }, seconds * 1000);
+  }
+
+  function notifyStatus() {
+    if (onStatus) onStatus();
   }
 
   function playTrack() {
@@ -435,6 +441,7 @@ export function createAudio({
           // gesture calls updateAmbient() and retries.
         });
       }
+      notifyStatus();
     }
   }
 
@@ -483,6 +490,7 @@ export function createAudio({
     }
 
     trackStatus = 'loading';
+    notifyStatus();
     trackPromise = (async () => {
       try {
         if (!ensureTrackGraph()) throw new Error('Track graph is unavailable.');
@@ -538,12 +546,14 @@ export function createAudio({
         trackStatus = 'ready';
         trackRetryAt = 0;
         trackPromise = null;
+        notifyStatus();
         syncMusic();
         return true;
       } catch {
         trackStatus = 'error';
         trackRetryAt = Date.now() + TRACK_RETRY_MS;
         trackPromise = null;
+        notifyStatus();
         syncMusic();
         return false;
       }
@@ -686,6 +696,7 @@ export function createAudio({
     if (!ctx) return;
     const now = ctx.currentTime;
     setParam(sfxBus.gain, AUDIO_MIX.sfx, now, 0.01);
+    notifyStatus();
     const master = masterGain.gain;
     if (typeof master.cancelScheduledValues === 'function') {
       master.cancelScheduledValues(now);
