@@ -399,10 +399,7 @@ export function createApp(root) {
 
   function playTestSound() {
     audio.unlock();
-    if (!settings.sound) return;
-    audio.playCue(CUE.ui);
-    window.setTimeout(() => audio.playCue(CUE.guard), 120);
-    window.setTimeout(() => audio.playCue(CUE.artifact), 300);
+    audio.testSound();
   }
 
   function updateAmbient() {

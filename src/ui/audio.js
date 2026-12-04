@@ -981,6 +981,53 @@ export function createAudio({
     return played;
   }
 
+  function testSound() {
+    if (!ctx || !sfxBus || !settings().sound) return false;
+    const previousCueLevel = activeCueLevel;
+    activeCueLevel = SFX_LOUDNESS * 0.65;
+    // Short paper tick, felt thud and warm chime; 60-120 ms bodies.
+    noise({ at: 0, duration: 0.05, gain: 0.03, freq: 1800, q: 1 });
+    tone({
+      at: 0,
+      type: 'triangle',
+      freq: 420,
+      to: 380,
+      duration: 0.08,
+      gain: 0.16,
+      attack: 0.003,
+    });
+    noise({ at: 0.14, duration: 0.06, gain: 0.02, type: 'lowpass', freq: 600 });
+    tone({
+      at: 0.14,
+      type: 'sine',
+      freq: 240,
+      to: 180,
+      duration: 0.11,
+      gain: 0.2,
+      attack: 0.004,
+    });
+    tone({
+      at: 0.32,
+      type: 'sine',
+      freq: 660,
+      duration: 0.1,
+      gain: 0.08,
+      attack: 0.006,
+    });
+    tone({
+      at: 0.33,
+      type: 'sine',
+      freq: 990,
+      duration: 0.1,
+      gain: 0.05,
+      attack: 0.006,
+    });
+    activeCueLevel = previousCueLevel;
+    cueCount += 1;
+    lastCue = 'test';
+    return true;
+  }
+
   function getState() {
     const current = settings();
     return {
@@ -1012,6 +1059,7 @@ export function createAudio({
     unlock,
     playCue,
     playCues,
+    testSound,
     applySettings,
     setAmbientActive,
     setAlarm,
