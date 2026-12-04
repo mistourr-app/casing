@@ -16,8 +16,10 @@ export const OUTPUT_TRIM = 3;
 export const TRACK_CACHE = 'casing-audio-v1';
 const TRACK_FADE_IN = 1.8;
 const TRACK_FADE_OUT = 1.5;
-const TRACK_TARGET_RMS_DB = -21;
+const TRACK_TARGET_RMS_DB = -19.5;
 const TRACK_RETRY_MS = 10000;
+const SFX_LOUDNESS = 1.8;
+const SFX_BODY_GAIN_DB = 4;
 
 const COOLDOWNS = Object.freeze({
   [CUE.ui]: 0.04,
@@ -115,6 +117,7 @@ export function createAudio({
 } = {}) {
   let ctx = null;
   let sfxBus = null;
+  let sfxBody = null;
   let ambientBus = null;
   let masterGain = null;
   let compressor = null;
@@ -218,7 +221,7 @@ export function createAudio({
     droneFilter.type = 'lowpass';
     droneFilter.frequency.value = 320;
     droneFilter.Q.value = 0.7;
-    drone.gain.value = 0.035;
+    drone.gain.value = 0.046;
 
     const droneOscillators = [55, 55.06, 82.5, 110, 165].map((frequency, index) => {
       const oscillator = ctx.createOscillator();
@@ -246,7 +249,7 @@ export function createAudio({
     roomFilter.frequency.value = 420;
     roomFilter.Q.value = 0.5;
     const roomGain = ctx.createGain();
-    roomGain.gain.value = 0.025;
+    roomGain.gain.value = 0.033;
     room.connect(roomFilter);
     roomFilter.connect(roomGain);
     roomGain.connect(ambientBus);
@@ -261,7 +264,7 @@ export function createAudio({
     airFilter.frequency.value = 720;
     airFilter.Q.value = 0.55;
     const airGain = ctx.createGain();
-    airGain.gain.value = 0.72;
+    airGain.gain.value = 0.95;
     air.connect(airFilter);
     airFilter.connect(airGain);
     airGain.connect(ambientBus);
@@ -279,7 +282,7 @@ export function createAudio({
     midFilter.frequency.value = 1500;
     midFilter.Q.value = 0.5;
     const midToneGain = ctx.createGain();
-    midToneGain.gain.value = 0.03;
+    midToneGain.gain.value = 0.04;
     midFilter.connect(midToneGain);
     midToneGain.connect(ambientBus);
     const midOscillators = [330, 495].map((frequency, index) => {
@@ -574,12 +577,9 @@ export function createAudio({
     ) {
       loadTrack();
     }
-    if (trackStatus === 'unavailable' || trackStatus === 'error') {
-      startAmbient();
-      fadeAmbient(AUDIO_MIX.ambient, 1.5);
-    } else {
-      fadeAmbient(0, 0.6);
-    }
+    // Keep an audible procedural bed while Ana is loading, missing or offline.
+    startAmbient();
+    fadeAmbient(AUDIO_MIX.ambient, 1.5);
     setTrackGain(0, 0.6);
   }
 
@@ -628,7 +628,17 @@ export function createAudio({
     trackGain.gain.value = 0;
     masterGain.gain.value = masterLevel(settings());
 
-    sfxBus.connect(masterGain);
+    if (typeof ctx.createBiquadFilter === 'function') {
+      sfxBody = ctx.createBiquadFilter();
+      sfxBody.type = 'peaking';
+      sfxBody.frequency.value = 450;
+      sfxBody.Q.value = 0.8;
+      sfxBody.gain.value = SFX_BODY_GAIN_DB;
+      sfxBus.connect(sfxBody);
+      sfxBody.connect(masterGain);
+    } else {
+      sfxBus.connect(masterGain);
+    }
     ambientBus.connect(masterGain);
     trackGain.connect(masterGain);
 
@@ -784,7 +794,7 @@ export function createAudio({
     lastPlayed.set(name, now);
     const at = delay;
     const previousCueLevel = activeCueLevel;
-    activeCueLevel = CUE_LEVEL[name] ?? 1;
+    activeCueLevel = (CUE_LEVEL[name] ?? 1) * SFX_LOUDNESS;
 
     switch (name) {
       case CUE.ui:

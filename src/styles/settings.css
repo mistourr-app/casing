@@ -154,6 +154,12 @@
   background: var(--paper);
 }
 
+.test-sound {
+  width: 100%;
+  min-height: 38px;
+  font-size: 12px;
+}
+
 .sheet__actions {
   display: flex;
   gap: 8px;

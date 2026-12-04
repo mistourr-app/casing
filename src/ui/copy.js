@@ -199,6 +199,7 @@ export const COPY = Object.freeze({
   music: 'Music',
   haptics: 'Haptics',
   volume: 'Volume',
+  testSound: 'Test sound',
   musicCredit: 'Ambient music: "Ana" provided by mobygratis.',
   restart: 'Restart',
   exit: 'Exit',

@@ -130,6 +130,8 @@ export function createApp(root) {
   setText(root, '#home-haptics', COPY.haptics);
   setText(root, '#game-volume-label', COPY.volume);
   setText(root, '#home-volume-label', COPY.volume);
+  setText(root, '#game-test-sound', COPY.testSound);
+  setText(root, '#home-test-sound', COPY.testSound);
   setText(root, '#game-music-credit', COPY.musicCredit);
   setText(root, '#home-music-credit', COPY.musicCredit);
   setText(root, '#game-restart', COPY.restart);
@@ -163,6 +165,7 @@ export function createApp(root) {
     ?.getAttribute('content');
   const build = buildMeta && !buildMeta.startsWith('__') ? buildMeta : 'dev';
   setText(root, '#footer-version', COPY.footerVersion(build));
+  setText(root, '#game-footer-version', COPY.footerVersion(build));
 
   root.querySelector('#home-start').addEventListener('click', () => {
     audio.unlock();
@@ -192,6 +195,8 @@ export function createApp(root) {
     audio.playCue(CUE.ui);
     askConfirm('exit');
   });
+  root.querySelector('#game-test-sound').addEventListener('click', playTestSound);
+  root.querySelector('#home-test-sound').addEventListener('click', playTestSound);
 
   confirmCancel.addEventListener('click', () => {
     audio.playCue(CUE.settingsClose);
@@ -390,6 +395,14 @@ export function createApp(root) {
   function uiClick() {
     audio.unlock();
     audio.playCue(CUE.ui);
+  }
+
+  function playTestSound() {
+    audio.unlock();
+    if (!settings.sound) return;
+    audio.playCue(CUE.ui);
+    window.setTimeout(() => audio.playCue(CUE.guard), 120);
+    window.setTimeout(() => audio.playCue(CUE.artifact), 300);
   }
 
   function updateAmbient() {
