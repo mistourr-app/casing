@@ -6,6 +6,7 @@ export const DEFAULT_SETTINGS = Object.freeze({
   sound: true,
   music: true,
   haptics: true,
+  volume: 100,
 });
 
 export const SETTING_KEYS = Object.freeze(['sound', 'music', 'haptics']);
@@ -16,6 +17,12 @@ function defaultStorage() {
   } catch {
     return null;
   }
+}
+
+function normalizeVolume(value) {
+  const parsed = Number(value);
+  if (!Number.isFinite(parsed)) return DEFAULT_SETTINGS.volume;
+  return Math.max(0, Math.min(100, Math.round(parsed)));
 }
 
 export function normalizeSettings(value) {
@@ -29,6 +36,7 @@ export function normalizeSettings(value) {
       typeof source.haptics === 'boolean'
         ? source.haptics
         : DEFAULT_SETTINGS.haptics,
+    volume: normalizeVolume(source.volume ?? DEFAULT_SETTINGS.volume),
   };
 }
 
@@ -58,4 +66,8 @@ export function toggleSetting(settings, key) {
   const normalized = normalizeSettings(settings);
   if (!SETTING_KEYS.includes(key)) return normalized;
   return { ...normalized, [key]: !normalized[key] };
+}
+
+export function setVolume(settings, value) {
+  return normalizeSettings({ ...settings, volume: value });
 }

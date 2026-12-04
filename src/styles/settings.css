@@ -95,6 +95,34 @@
   font-weight: 500;
 }
 
+.setting--volume {
+  cursor: default;
+}
+
+.volume-control {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+}
+
+.volume-control__input {
+  width: 116px;
+  height: 24px;
+  margin: 0;
+  accent-color: var(--ink);
+  cursor: pointer;
+}
+
+.volume-control__value {
+  min-width: 24px;
+  color: var(--muted);
+  font-family: var(--font-mono);
+  font-size: 11px;
+  font-variant-numeric: tabular-nums;
+  text-align: right;
+}
+
 .switch {
   position: relative;
   display: block;

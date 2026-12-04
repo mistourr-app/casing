@@ -1,5 +1,18 @@
 # Credits
 
+## Ambient music — «Ana» (mobygratis)
+
+**Ambient music: "Ana" provided by mobygratis.**
+
+- File: `assets/audio/moby/ana.mp3` (2 760 701 B; SHA-256 `15E3902A98517E866CD33D7420F4A9020FEB580095F2DA5A8DE0C8A900A34283`)
+- Source: <https://mobygratis.com/tracks/ana>
+- License: custom **non-commercial**, **revocable**; **not CC0**. No commercial use.
+- Modification: none; artist metadata stripped only.
+- Playback: `<audio loop>` + gain fades; runtime cache `casing-audio-v1`, **no precache**; procedural fallback.
+- Visible credit: Settings footer.
+- Owner approved: 2026-12-04.
+- Full ledger, verification note и removal plan: [`docs/10-credits.md`](docs/10-credits.md).
+
 ## Phosphor Icons
 
 The cell and inventory icons are vendored inline from

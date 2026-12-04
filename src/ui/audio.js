@@ -10,6 +10,15 @@ export const AUDIO_MIX = Object.freeze({
   ambient: 0.2,
 });
 
+/** Fixed output trim calibrated so the loudest SFX land near -6 dBFS. */
+export const OUTPUT_TRIM = 3;
+
+export const TRACK_CACHE = 'casing-audio-v1';
+const TRACK_FADE_IN = 1.8;
+const TRACK_FADE_OUT = 1.5;
+const TRACK_TARGET_RMS_DB = -21;
+const TRACK_RETRY_MS = 10000;
+
 const COOLDOWNS = Object.freeze({
   [CUE.ui]: 0.04,
   [CUE.mark]: 0.06,
@@ -22,6 +31,49 @@ const COOLDOWNS = Object.freeze({
   [CUE.alarm30]: 0.5,
   [CUE.alarm60]: 0.5,
   [CUE.alarm90]: 0.5,
+});
+
+// Per-cue calibration for the synth recipes. Peak targets are roughly:
+// P1 guard/camera/exit/floor -6..-9, P2 items -12..-17, UI -19..-22.
+const CUE_LEVEL = Object.freeze({
+  [CUE.ui]: 30,
+  [CUE.start]: 10,
+  [CUE.settingsOpen]: 25,
+  [CUE.settingsClose]: 25,
+  [CUE.toggleOn]: 22,
+  [CUE.toggleOff]: 24,
+  [CUE.restartOpen]: 10,
+  [CUE.restartConfirm]: 6.5,
+  [CUE.exitHome]: 3,
+  [CUE.resultOpen]: 12,
+  [CUE.backToResult]: 33,
+  [CUE.mark]: 30,
+  [CUE.unmark]: 24,
+  [CUE.openZero]: 40,
+  [CUE.openLow]: 17,
+  [CUE.openHigh]: 17,
+  [CUE.guard]: 4.5,
+  [CUE.camera]: 36,
+  [CUE.key]: 28,
+  [CUE.objectPlan]: 16,
+  [CUE.enemyPlan]: 12,
+  [CUE.artifact]: 7.5,
+  [CUE.lockedSafe]: 7.7,
+  [CUE.safeUnlock]: 2.8,
+  [CUE.exitLockedFound]: 2.1,
+  [CUE.exitLockedTap]: 32,
+  [CUE.exitActive]: 2.5,
+  [CUE.entry]: 3.5,
+  [CUE.floor]: 3,
+  [CUE.keyFlight]: 5,
+  [CUE.planFlight]: 58,
+  [CUE.planApply]: 4.2,
+  [CUE.invalid]: 25,
+  [CUE.alarm30]: 3.1,
+  [CUE.alarm60]: 3.2,
+  [CUE.alarm90]: 2.3,
+  [CUE.lose]: 1.9,
+  [CUE.win]: 1.65,
 });
 
 function audioContextCtor() {
@@ -59,20 +111,38 @@ function envelope(param, start, peak, attack, duration) {
 export function createAudio({
   getSettings = () => ({ sound: true, music: true, haptics: true }),
   createContext = null,
+  trackUrl = null,
 } = {}) {
   let ctx = null;
   let sfxBus = null;
   let ambientBus = null;
+  let masterGain = null;
+  let compressor = null;
+  let limiter = null;
   let noiseBuffer = null;
+  let airBuffer = null;
   let ambientNodes = null;
   let tensionGain = null;
   let pulseGate = null;
+  let trackGain = null;
+  let trackAudio = null;
+  let trackSource = null;
+  let trackStatus = trackUrl ? 'idle' : 'unavailable';
+  let trackPromise = null;
+  let trackBlobUrl = null;
+  let trackGainTarget = 0;
+  let trackRms = 0;
+  let trackPeak = 0;
+  let trackCached = false;
+  let trackRetryAt = 0;
+  let trackPauseTimer = null;
   let unlocked = false;
   let failed = false;
   let ambientWanted = false;
   let alarmLevel = 0;
   let cueCount = 0;
   let lastCue = null;
+  let activeCueLevel = 1;
   const lastPlayed = new Map();
 
   function settings() {
@@ -92,6 +162,22 @@ export function createAudio({
       data[index] = Math.max(-1, Math.min(1, last * 3.2));
     }
     noiseBuffer = buffer;
+    return buffer;
+  }
+
+  function getAirBuffer() {
+    if (airBuffer || !ctx) return airBuffer;
+    const seconds = 2;
+    const length = Math.max(1, Math.floor(ctx.sampleRate * seconds));
+    const buffer = ctx.createBuffer(1, length, ctx.sampleRate);
+    const data = buffer.getChannelData(0);
+    let smooth = 0;
+    for (let index = 0; index < length; index += 1) {
+      const white = Math.random() * 2 - 1;
+      smooth = smooth * 0.35 + white * 0.65;
+      data[index] = Math.max(-1, Math.min(1, smooth * 0.62));
+    }
+    airBuffer = buffer;
     return buffer;
   }
 
@@ -130,9 +216,9 @@ export function createAudio({
     const drone = ctx.createGain();
     const droneFilter = ctx.createBiquadFilter();
     droneFilter.type = 'lowpass';
-    droneFilter.frequency.value = 240;
+    droneFilter.frequency.value = 320;
     droneFilter.Q.value = 0.7;
-    drone.gain.value = 0.012;
+    drone.gain.value = 0.035;
 
     const droneOscillators = [55, 55.06, 82.5, 110, 165].map((frequency, index) => {
       const oscillator = ctx.createOscillator();
@@ -148,7 +234,7 @@ export function createAudio({
     const lfoDepth = ctx.createGain();
     lfo.type = 'sine';
     lfo.frequency.value = 0.03;
-    lfoDepth.gain.value = 0.004;
+    lfoDepth.gain.value = 0.012;
     lfo.connect(lfoDepth);
     lfoDepth.connect(drone.gain);
 
@@ -157,13 +243,53 @@ export function createAudio({
     room.loop = true;
     const roomFilter = ctx.createBiquadFilter();
     roomFilter.type = 'lowpass';
-    roomFilter.frequency.value = 320;
+    roomFilter.frequency.value = 420;
     roomFilter.Q.value = 0.5;
     const roomGain = ctx.createGain();
-    roomGain.gain.value = 0.012;
+    roomGain.gain.value = 0.025;
     room.connect(roomFilter);
     roomFilter.connect(roomGain);
     roomGain.connect(ambientBus);
+
+    // Mid air is the layer that survives a phone speaker: band-limited noise
+    // around 300-1500 Hz plus two quiet, slowly breathing tones.
+    const air = ctx.createBufferSource();
+    air.buffer = getAirBuffer();
+    air.loop = true;
+    const airFilter = ctx.createBiquadFilter();
+    airFilter.type = 'bandpass';
+    airFilter.frequency.value = 720;
+    airFilter.Q.value = 0.55;
+    const airGain = ctx.createGain();
+    airGain.gain.value = 0.72;
+    air.connect(airFilter);
+    airFilter.connect(airGain);
+    airGain.connect(ambientBus);
+
+    const airLfo = ctx.createOscillator();
+    const airDepth = ctx.createGain();
+    airLfo.type = 'sine';
+    airLfo.frequency.value = 0.05;
+    airDepth.gain.value = 0.12;
+    airLfo.connect(airDepth);
+    airDepth.connect(airGain.gain);
+
+    const midFilter = ctx.createBiquadFilter();
+    midFilter.type = 'lowpass';
+    midFilter.frequency.value = 1500;
+    midFilter.Q.value = 0.5;
+    const midToneGain = ctx.createGain();
+    midToneGain.gain.value = 0.03;
+    midFilter.connect(midToneGain);
+    midToneGain.connect(ambientBus);
+    const midOscillators = [330, 495].map((frequency, index) => {
+      const oscillator = ctx.createOscillator();
+      oscillator.type = index === 0 ? 'triangle' : 'sine';
+      oscillator.frequency.value = frequency;
+      oscillator.detune.value = index === 0 ? -3 : 4;
+      oscillator.connect(midFilter);
+      return oscillator;
+    });
 
     const tension = ctx.createGain();
     tension.gain.value = 0;
@@ -219,11 +345,14 @@ export function createAudio({
 
     const all = [
       ...droneOscillators,
+      ...midOscillators,
       ...tensionOscillators,
       ...pulseOscillators,
       lfo,
+      airLfo,
       pulseLfo,
       room,
+      air,
       tensionNoise,
     ];
     for (const node of all) node.start();
@@ -233,14 +362,238 @@ export function createAudio({
     updateTension();
   }
 
+  function measureBuffer(buffer) {
+    let sum = 0;
+    let count = 0;
+    let peak = 0;
+    for (let channel = 0; channel < buffer.numberOfChannels; channel += 1) {
+      const data = buffer.getChannelData(channel);
+      for (let index = 0; index < data.length; index += 1) {
+        const value = data[index];
+        sum += value * value;
+        count += 1;
+        if (Math.abs(value) > peak) peak = Math.abs(value);
+      }
+    }
+    return {
+      rms: count > 0 ? Math.sqrt(sum / count) : 0,
+      peak,
+    };
+  }
+
+  function setTrackGain(value, duration) {
+    if (!ctx || !trackGain) return;
+    const now = ctx.currentTime;
+    const gain = trackGain.gain;
+    if (typeof gain.cancelScheduledValues === 'function') {
+      gain.cancelScheduledValues(now);
+    }
+    if (typeof gain.setValueAtTime === 'function') {
+      gain.setValueAtTime(gain.value, now);
+      gain.linearRampToValueAtTime(value, now + duration);
+    } else {
+      gain.value = value;
+    }
+  }
+
+  function cancelTrackPause() {
+    if (trackPauseTimer !== null) {
+      clearTimeout(trackPauseTimer);
+      trackPauseTimer = null;
+    }
+  }
+
+  function pauseTrackAfter(seconds) {
+    if (!trackAudio) return;
+    cancelTrackPause();
+    trackPauseTimer = window.setTimeout(() => {
+      trackPauseTimer = null;
+      if (trackAudio) trackAudio.pause();
+    }, seconds * 1000);
+  }
+
+  function playTrack() {
+    if (
+      !trackAudio ||
+      trackStatus !== 'ready' ||
+      !settings().music ||
+      !settings().sound ||
+      !ambientWanted
+    ) {
+      return;
+    }
+    cancelTrackPause();
+    resumeContext();
+    if (trackAudio.paused) {
+      const result = trackAudio.play();
+      if (result && typeof result.catch === 'function') {
+        result.catch(() => {
+          // Autoplay can still be blocked after an async load; the next
+          // gesture calls updateAmbient() and retries.
+        });
+      }
+    }
+  }
+
+  function ensureTrackGraph() {
+    if (!ctx || !trackGain || typeof document === 'undefined') return false;
+    if (!trackAudio) {
+      trackAudio = document.createElement('audio');
+      trackAudio.loop = true;
+      trackAudio.preload = 'auto';
+      trackAudio.playsInline = true;
+      trackAudio.setAttribute('aria-hidden', 'true');
+      trackAudio.style.display = 'none';
+      document.body.appendChild(trackAudio);
+      trackAudio.addEventListener('error', () => {
+        if (trackStatus === 'ready') {
+          trackStatus = 'error';
+          trackRetryAt = Date.now() + TRACK_RETRY_MS;
+          syncMusic();
+        }
+      });
+    }
+    if (!trackSource) {
+      if (typeof ctx.createMediaElementSource !== 'function') {
+        throw new Error('MediaElementAudioSourceNode is unavailable.');
+      }
+      trackSource = ctx.createMediaElementSource(trackAudio);
+      trackSource.connect(trackGain);
+    }
+    return true;
+  }
+
+  function loadTrack() {
+    if (!trackUrl || !ctx || typeof fetch !== 'function') {
+      trackStatus = 'unavailable';
+      syncMusic();
+      return false;
+    }
+    if (trackStatus === 'ready') {
+      syncMusic();
+      return true;
+    }
+    if (trackStatus === 'loading') return trackPromise;
+    if (Date.now() < trackRetryAt) {
+      syncMusic();
+      return false;
+    }
+
+    trackStatus = 'loading';
+    trackPromise = (async () => {
+      try {
+        if (!ensureTrackGraph()) throw new Error('Track graph is unavailable.');
+        let cache = null;
+        let blob = null;
+        let cached = false;
+        try {
+          if (typeof caches !== 'undefined') {
+            cache = await caches.open(TRACK_CACHE);
+            const hit = await cache.match(trackUrl);
+            if (hit) {
+              blob = await hit.blob();
+              cached = true;
+            }
+          }
+        } catch {
+          // Runtime cache is optional; network fallback still works.
+        }
+
+        if (!blob) {
+          const response = await fetch(trackUrl, { cache: 'no-store' });
+          if (!response.ok) throw new Error(`Track HTTP ${response.status}.`);
+          if (cache) {
+            try {
+              await cache.put(trackUrl, response.clone());
+              cached = true;
+            } catch {
+              // Quota/private mode must not block playback.
+            }
+          }
+          blob = await response.blob();
+        }
+
+        const arrayBuffer = await blob.arrayBuffer();
+        const decoded = await ctx.decodeAudioData(arrayBuffer.slice(0));
+        const stats = measureBuffer(decoded);
+        if (!stats.rms) throw new Error('Track is silent.');
+        const target = 10 ** (TRACK_TARGET_RMS_DB / 20);
+        trackRms = stats.rms;
+        trackPeak = stats.peak;
+        trackGainTarget = Math.min(
+          2,
+          Math.max(0.005, target / (stats.rms * OUTPUT_TRIM)),
+        );
+        trackCached = cached;
+        if (trackBlobUrl) URL.revokeObjectURL(trackBlobUrl);
+        trackBlobUrl = URL.createObjectURL(blob);
+        trackAudio.src = trackBlobUrl;
+        trackAudio.load();
+        trackStatus = 'ready';
+        trackRetryAt = 0;
+        trackPromise = null;
+        syncMusic();
+        return true;
+      } catch {
+        trackStatus = 'error';
+        trackRetryAt = Date.now() + TRACK_RETRY_MS;
+        trackPromise = null;
+        syncMusic();
+        return false;
+      }
+    })();
+    return trackPromise;
+  }
+
+  function syncMusic() {
+    if (!ctx || !ambientBus) return;
+    const audible = Boolean(
+      settings().music && settings().sound && ambientWanted,
+    );
+    if (!audible) {
+      fadeAmbient(0, 0.6);
+      setTrackGain(0, TRACK_FADE_OUT);
+      pauseTrackAfter(TRACK_FADE_OUT);
+      return;
+    }
+
+    if (trackStatus === 'ready') {
+      cancelTrackPause();
+      fadeAmbient(0, 0.8);
+      setTrackGain(trackGainTarget, TRACK_FADE_IN);
+      playTrack();
+      return;
+    }
+
+    if (
+      (trackStatus === 'idle' || trackStatus === 'error') &&
+      Date.now() >= trackRetryAt
+    ) {
+      loadTrack();
+    }
+    if (trackStatus === 'unavailable' || trackStatus === 'error') {
+      startAmbient();
+      fadeAmbient(AUDIO_MIX.ambient, 1.5);
+    } else {
+      fadeAmbient(0, 0.6);
+    }
+    setTrackGain(0, 0.6);
+  }
+
   function updateAmbient() {
     if (!ctx || !ambientBus) return;
     const audible = Boolean(
       settings().music && settings().sound && ambientWanted,
     );
-    const target = audible ? AUDIO_MIX.ambient : 0;
-    if (audible) startAmbient();
-    fadeAmbient(target, audible ? 1.5 : 0.6);
+    if (!audible) {
+      fadeAmbient(0, 0.6);
+      setTrackGain(0, TRACK_FADE_OUT);
+      pauseTrackAfter(TRACK_FADE_OUT);
+      updateTension();
+      return;
+    }
+    resumeContext();
+    syncMusic();
     updateTension();
   }
 
@@ -265,11 +618,44 @@ export function createAudio({
 
     sfxBus = ctx.createGain();
     ambientBus = ctx.createGain();
+    trackGain = ctx.createGain();
+    masterGain = ctx.createGain();
     sfxBus.gain.value = AUDIO_MIX.sfx;
     ambientBus.gain.value = 0;
-    sfxBus.connect(ctx.destination);
-    ambientBus.connect(ctx.destination);
+    trackGain.gain.value = 0;
+    masterGain.gain.value = masterLevel(settings());
+
+    sfxBus.connect(masterGain);
+    ambientBus.connect(masterGain);
+    trackGain.connect(masterGain);
+
+    let tail = masterGain;
+    if (typeof ctx.createDynamicsCompressor === 'function') {
+      compressor = ctx.createDynamicsCompressor();
+      compressor.threshold.value = -8;
+      compressor.knee.value = 8;
+      compressor.ratio.value = 2.5;
+      compressor.attack.value = 0.005;
+      compressor.release.value = 0.18;
+      tail.connect(compressor);
+      tail = compressor;
+
+      limiter = ctx.createDynamicsCompressor();
+      limiter.threshold.value = -1;
+      limiter.knee.value = 0;
+      limiter.ratio.value = 20;
+      limiter.attack.value = 0.001;
+      limiter.release.value = 0.05;
+      tail.connect(limiter);
+      tail = limiter;
+    }
+    tail.connect(ctx.destination);
     return ctx;
+  }
+
+  function masterLevel(current) {
+    const volume = Math.max(0, Math.min(100, Number(current.volume ?? 100)));
+    return current.sound === false ? 0 : (volume / 100) * OUTPUT_TRIM;
   }
 
   function resumeContext() {
@@ -285,12 +671,18 @@ export function createAudio({
 
   function applySettings(nextSettings = settings()) {
     if (!ctx) return;
-    setParam(
-      sfxBus.gain,
-      nextSettings.sound ? AUDIO_MIX.sfx : 0,
-      ctx.currentTime,
-      0.01,
-    );
+    const now = ctx.currentTime;
+    setParam(sfxBus.gain, AUDIO_MIX.sfx, now, 0.01);
+    const master = masterGain.gain;
+    if (typeof master.cancelScheduledValues === 'function') {
+      master.cancelScheduledValues(now);
+    }
+    if (typeof master.linearRampToValueAtTime === 'function') {
+      master.setValueAtTime(master.value, now);
+      master.linearRampToValueAtTime(masterLevel(nextSettings), now + 0.03);
+    } else {
+      master.value = masterLevel(nextSettings);
+    }
     updateAmbient();
   }
 
@@ -304,6 +696,7 @@ export function createAudio({
       return true;
     }
     resumeContext();
+    if (ambientWanted) updateAmbient();
     return Boolean(ctx);
   }
 
@@ -338,7 +731,7 @@ export function createAudio({
         start + duration,
       );
     }
-    envelope(level.gain, start, gain, attack, duration);
+    envelope(level.gain, start, gain * activeCueLevel, attack, duration);
     oscillator.connect(level);
     level.connect(sfxBus);
     oscillator.start(start);
@@ -358,7 +751,7 @@ export function createAudio({
     if (!ctx || !sfxBus) return;
     const start = ctx.currentTime + at;
     const source = ctx.createBufferSource();
-    source.buffer = getNoiseBuffer();
+    source.buffer = getAirBuffer();
     const filter = ctx.createBiquadFilter();
     filter.type = type;
     filter.frequency.setValueAtTime(Math.max(20, freq), start);
@@ -370,7 +763,7 @@ export function createAudio({
     }
     filter.Q.value = q;
     const level = ctx.createGain();
-    envelope(level.gain, start, gain, attack, duration);
+    envelope(level.gain, start, gain * activeCueLevel, attack, duration);
     source.connect(filter);
     filter.connect(level);
     level.connect(sfxBus);
@@ -387,6 +780,8 @@ export function createAudio({
     }
     lastPlayed.set(name, now);
     const at = delay;
+    const previousCueLevel = activeCueLevel;
+    activeCueLevel = CUE_LEVEL[name] ?? 1;
 
     switch (name) {
       case CUE.ui:
@@ -556,8 +951,10 @@ export function createAudio({
         noise({ at, duration: 1.2, gain: 0.02, freq: 500, to: 350, q: 0.6, attack: 0.06 });
         break;
       default:
+        activeCueLevel = previousCueLevel;
         return false;
     }
+    activeCueLevel = previousCueLevel;
     cueCount += 1;
     lastCue = name;
     return true;
@@ -580,9 +977,19 @@ export function createAudio({
       ambient: Boolean(ambientNodes),
       ambientActive: Boolean(ambientWanted && current.music && current.sound),
       alarm: alarmLevel,
-      sound: Boolean(settings().sound),
-      music: Boolean(settings().music),
+      sound: Boolean(current.sound),
+      music: Boolean(current.music),
+      volume: Number(current.volume ?? 100),
+      masterGain: masterGain?.gain.value ?? null,
       mix: { ...AUDIO_MIX },
+      track: {
+        status: trackStatus,
+        cached: trackCached,
+        playing: Boolean(trackAudio && !trackAudio.paused),
+        gain: trackGainTarget,
+        rms: trackRms,
+        peak: trackPeak,
+      },
       cues: cueCount,
       lastCue,
     };

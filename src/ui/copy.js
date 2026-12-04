@@ -180,6 +180,8 @@ export const COPY = Object.freeze({
   sound: 'Sound',
   music: 'Music',
   haptics: 'Haptics',
+  volume: 'Volume',
+  musicCredit: 'Ambient music: "Ana" provided by mobygratis.',
   restart: 'Restart',
   exit: 'Exit',
   confirmRestart: {

@@ -27,7 +27,12 @@ import {
   removeFlightLayer,
 } from './motion.js';
 import { createResultView } from './result.js';
-import { loadSettings, saveSettings, toggleSetting } from './settings.js';
+import {
+  loadSettings,
+  saveSettings,
+  setVolume,
+  toggleSetting,
+} from './settings.js';
 import { CUE } from './sound-cues.js';
 
 function randomSeed() {
@@ -64,8 +69,12 @@ export function createApp(root) {
   let fieldFlashTimer = null;
   const alarmTicks = new Set();
   let settings = loadSettings();
-  const audio = createAudio({ getSettings: () => settings });
+  const audio = createAudio({
+    getSettings: () => settings,
+    trackUrl: new URL('./assets/audio/moby/ana.mp3', document.baseURI).href,
+  });
   const settingButtons = [...root.querySelectorAll('.setting[data-setting]')];
+  const volumeInputs = [...root.querySelectorAll('input[data-setting="volume"]')];
 
   root.addEventListener('pointerdown', () => audio.unlock(), { passive: true });
   root.addEventListener('keydown', () => audio.unlock());
@@ -119,6 +128,10 @@ export function createApp(root) {
   setText(root, '#home-sound', COPY.sound);
   setText(root, '#home-music', COPY.music);
   setText(root, '#home-haptics', COPY.haptics);
+  setText(root, '#game-volume-label', COPY.volume);
+  setText(root, '#home-volume-label', COPY.volume);
+  setText(root, '#game-music-credit', COPY.musicCredit);
+  setText(root, '#home-music-credit', COPY.musicCredit);
   setText(root, '#game-restart', COPY.restart);
   setText(root, '#game-exit', COPY.exit);
   setText(root, '#confirm-cancel', COPY.cancel);
@@ -129,6 +142,18 @@ export function createApp(root) {
   for (const button of settingButtons) {
     button.addEventListener('click', () => {
       togglePlayerSetting(button.dataset.setting);
+    });
+  }
+  for (const input of volumeInputs) {
+    input.addEventListener('input', () => {
+      audio.unlock();
+      settings = setVolume(settings, input.value);
+      saveSettings(settings);
+      syncSettingsUI();
+      audio.applySettings(settings);
+    });
+    input.addEventListener('change', () => {
+      audio.playCue(CUE.ui);
     });
   }
   syncSettingsUI();
@@ -332,6 +357,12 @@ export function createApp(root) {
       button.disabled = false;
       button.setAttribute('aria-checked', String(on));
       button.setAttribute('aria-label', `${COPY[key]}, ${on ? 'on' : 'off'}`);
+    }
+    for (const input of volumeInputs) {
+      input.value = String(settings.volume);
+      input.setAttribute('aria-label', COPY.volume);
+      const output = root.querySelector(`#${input.id}-value`);
+      if (output) output.textContent = String(settings.volume);
     }
   }
 
