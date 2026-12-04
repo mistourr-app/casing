@@ -205,7 +205,7 @@ export const COPY = Object.freeze({
     off: 'Music off',
     loading: 'Ana loading',
     ready: 'Ana ready',
-    fallback: 'Procedural fallback',
+    fallback: 'Fallback (silent)',
   },
   restart: 'Restart',
   exit: 'Exit',

@@ -18,6 +18,7 @@ const TRACK_FADE_IN = 1.8;
 const TRACK_FADE_OUT = 1.5;
 const TRACK_TARGET_RMS_DB = -19.5;
 const TRACK_RETRY_MS = 10000;
+const TRACK_FALLBACK_MS = 4000;
 const SFX_LOUDNESS = 1.8;
 const SFX_BODY_GAIN_DB = 4;
 
@@ -140,6 +141,8 @@ export function createAudio({
   let trackCached = false;
   let trackRetryAt = 0;
   let trackPauseTimer = null;
+  let fallbackTimer = null;
+  let fallbackSilent = false;
   let unlocked = false;
   let failed = false;
   let ambientWanted = false;
@@ -421,6 +424,13 @@ export function createAudio({
     if (onStatus) onStatus();
   }
 
+  function clearFallbackTimer() {
+    if (fallbackTimer !== null) {
+      clearTimeout(fallbackTimer);
+      fallbackTimer = null;
+    }
+  }
+
   function playTrack() {
     if (
       !trackAudio ||
@@ -475,7 +485,10 @@ export function createAudio({
 
   function loadTrack() {
     if (!trackUrl || !ctx || typeof fetch !== 'function') {
+      clearFallbackTimer();
+      fallbackSilent = true;
       trackStatus = 'unavailable';
+      notifyStatus();
       syncMusic();
       return false;
     }
@@ -489,6 +502,8 @@ export function createAudio({
       return false;
     }
 
+    clearFallbackTimer();
+    fallbackSilent = false;
     trackStatus = 'loading';
     notifyStatus();
     trackPromise = (async () => {
@@ -543,6 +558,8 @@ export function createAudio({
         );
         trackAudio.src = trackBlobUrl;
         trackAudio.load();
+        clearFallbackTimer();
+        fallbackSilent = false;
         trackStatus = 'ready';
         trackRetryAt = 0;
         trackPromise = null;
@@ -550,6 +567,8 @@ export function createAudio({
         syncMusic();
         return true;
       } catch {
+        clearFallbackTimer();
+        fallbackSilent = true;
         trackStatus = 'error';
         trackRetryAt = Date.now() + TRACK_RETRY_MS;
         trackPromise = null;
@@ -567,6 +586,8 @@ export function createAudio({
       settings().music && settings().sound && ambientWanted,
     );
     if (!audible) {
+      clearFallbackTimer();
+      fallbackSilent = false;
       fadeAmbient(0, 0.6);
       setTrackGain(0, TRACK_FADE_OUT);
       pauseTrackAfter(TRACK_FADE_OUT);
@@ -574,6 +595,8 @@ export function createAudio({
     }
 
     if (trackStatus === 'ready') {
+      clearFallbackTimer();
+      fallbackSilent = false;
       cancelTrackPause();
       fadeAmbient(0, 0.8);
       setTrackGain(trackGainTarget, TRACK_FADE_IN);
@@ -587,9 +610,28 @@ export function createAudio({
     ) {
       loadTrack();
     }
-    // Keep an audible procedural bed while Ana is loading, missing or offline.
-    startAmbient();
-    fadeAmbient(AUDIO_MIX.ambient, 1.5);
+
+    // Ana has not arrived: stay silent. Only show fallback after a timeout or
+    // a hard missing/error state; no procedural noise at Start.
+    if (trackStatus === 'error' || trackStatus === 'unavailable') {
+      clearFallbackTimer();
+      fallbackSilent = true;
+    } else if (!fallbackSilent && fallbackTimer === null) {
+      fallbackTimer = window.setTimeout(() => {
+        fallbackTimer = null;
+        if (
+          trackStatus !== 'ready' &&
+          ambientWanted &&
+          settings().music &&
+          settings().sound
+        ) {
+          fallbackSilent = true;
+          notifyStatus();
+          syncMusic();
+        }
+      }, TRACK_FALLBACK_MS);
+    }
+    fadeAmbient(0, 0.6);
     setTrackGain(0, 0.6);
   }
 
@@ -599,6 +641,8 @@ export function createAudio({
       settings().music && settings().sound && ambientWanted,
     );
     if (!audible) {
+      clearFallbackTimer();
+      fallbackSilent = false;
       fadeAmbient(0, 0.6);
       setTrackGain(0, TRACK_FADE_OUT);
       pauseTrackAfter(TRACK_FADE_OUT);
@@ -1054,7 +1098,8 @@ export function createAudio({
       masterGain: masterGain?.gain.value ?? null,
       mix: { ...AUDIO_MIX },
       track: {
-        status: trackStatus,
+        status:
+          fallbackSilent && trackStatus !== 'ready' ? 'fallback' : trackStatus,
         cached: trackCached,
         playing: Boolean(trackAudio && !trackAudio.paused),
         gain: trackGainTarget,
