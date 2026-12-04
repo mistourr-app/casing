@@ -39,6 +39,7 @@ export function flyIcon(layer, name, fromRect, toRect, { delay = 0, duration = 3
     }
     const icon = document.createElement('div');
     icon.className = 'flight-icon';
+    icon.dataset.icon = name;
     const svg = createIcon(name, 'flight-icon__svg');
     if (svg) icon.appendChild(svg);
 

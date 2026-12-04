@@ -24,7 +24,7 @@ import {
   ROWS_MAX,
   ROWS_MIN,
 } from './constants.js';
-import { generateFloor, threatAlarm } from './floor.js';
+import { countDanger, generateFloor, threatAlarm } from './floor.js';
 import { hashSeed, mulberry32, nextInt } from './rng.js';
 
 /**
@@ -210,7 +210,10 @@ function applyPlansToFloor(floor, inventory, seed, fromFloorIndex) {
     );
     const target = nextInt(rng, 2) === 0 ? floor.keyIndex : floor.exitIndex;
     key = target === floor.keyIndex;
-    revealPlannedCell(cells, target, key ? { taken: true } : {});
+    revealPlannedCell(cells, target, {
+      revealedByPlan: true,
+      ...(key ? { taken: true } : {}),
+    });
   }
 
   if (inventory.enemyPlan) {
@@ -224,7 +227,10 @@ function applyPlansToFloor(floor, inventory, seed, fromFloorIndex) {
     }
     if (threats.length > 0) {
       const target = threats[nextInt(rng, threats.length)];
-      revealPlannedCell(cells, target);
+      revealPlannedCell(cells, target, {
+        revealedByPlan: true,
+        adjacent: countDanger(cells, target, floor.cols, floor.rows),
+      });
     }
   }
 

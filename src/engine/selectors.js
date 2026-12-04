@@ -70,6 +70,7 @@ export function cellView(run, index) {
     planType: cell.planType,
     taken: cell.taken,
     triggered: cell.triggered,
+    revealedByPlan: cell.revealedByPlan,
     adjacent: cell.adjacent,
     actionable: actionableFor(run, index),
     number:

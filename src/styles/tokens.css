@@ -14,6 +14,15 @@
   --gold-ink: #fff8ed;
   --overlay: rgba(28, 25, 20, 0.48);
 
+  --cell-paper: #fbf7ee;
+  --cell-ink: #20201d;
+  --enemy-red: #8c2f39;
+  --artifact-yellow: #a8863f;
+  --key-green: #3f6b4f;
+  --plan-blue: #3f5f6b;
+  --exit-green: #3f6b4f;
+  --entry-ink: #20201d;
+
   --pad: 10px;
   --hairline: 1px;
   --duration: 140ms;

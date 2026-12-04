@@ -100,12 +100,12 @@
   display: block;
   width: 7px;
   height: 7px;
-  border: 1px solid var(--gold);
+  border: 1px solid var(--artifact-yellow);
   transform: rotate(45deg);
 }
 
 .artifact-pips span.is-filled {
-  background: var(--gold);
+  background: var(--artifact-yellow);
 }
 
 .icon-button {
@@ -169,12 +169,23 @@
     background-color var(--duration) var(--ease);
 }
 
+#slot-key {
+  --slot-color: var(--key-green);
+  --slot-soft: rgba(63, 107, 79, 0.13);
+}
+
+#slot-object,
+#slot-enemy {
+  --slot-color: var(--plan-blue);
+  --slot-soft: rgba(63, 95, 107, 0.13);
+}
+
 .slot__icon {
   display: block;
   flex: 0 0 auto;
   width: 16px;
   height: 16px;
-  color: var(--gold);
+  color: var(--slot-color, var(--gold));
   opacity: 0.35;
 }
 
@@ -186,7 +197,7 @@
 
 .slot.is-filled {
   border-style: solid;
-  border-color: var(--gold);
+  border-color: var(--slot-color, var(--gold));
   color: var(--ink);
 }
 
@@ -200,7 +211,7 @@
 
 @keyframes slot-spent {
   from {
-    background-color: var(--gold-soft);
+    background-color: var(--slot-soft, var(--gold-soft));
   }
   to {
     background-color: transparent;

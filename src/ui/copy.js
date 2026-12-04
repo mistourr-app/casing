@@ -158,10 +158,16 @@ export const COPY = Object.freeze({
       return `${base}, open, ${cell.adjacent} threats nearby`;
     }
     if (cell.type === CELL.GUARD) {
-      return `${base}, guard${cell.triggered ? ', already triggered' : ', active'}`;
+      const planned = cell.revealedByPlan
+        ? `, ${threatsNearby(cell.adjacent)}`
+        : '';
+      return `${base}, guard${cell.triggered ? ', already triggered' : ', active'}${planned}`;
     }
     if (cell.type === CELL.CAMERA) {
-      return `${base}, camera${cell.triggered ? ', already triggered' : ', active'}`;
+      const planned = cell.revealedByPlan
+        ? `, ${threatsNearby(cell.adjacent)}`
+        : '';
+      return `${base}, camera${cell.triggered ? ', already triggered' : ', active'}${planned}`;
     }
     if (cell.type === CELL.KEY) {
       return `${base}, key, ${threatsNearby(cell.adjacent)}`;

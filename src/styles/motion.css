@@ -28,6 +28,15 @@
   will-change: transform;
 }
 
+.flight-icon[data-icon="key"] {
+  color: var(--key-green);
+}
+
+.flight-icon[data-icon="objectPlan"],
+.flight-icon[data-icon="enemyPlan"] {
+  color: var(--plan-blue);
+}
+
 .flight-icon__svg {
   display: block;
   width: 100%;

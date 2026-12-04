@@ -41,6 +41,7 @@ const NUMBERED_TYPES = new Set([
  * @property {string|null} planType
  * @property {boolean} taken
  * @property {boolean} triggered
+ * @property {boolean} revealedByPlan
  */
 
 export function makeCell(type = CELL.EMPTY) {
@@ -52,6 +53,7 @@ export function makeCell(type = CELL.EMPTY) {
     planType: null,
     taken: false,
     triggered: false,
+    revealedByPlan: false,
   };
 }
 
