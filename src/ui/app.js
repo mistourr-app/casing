@@ -9,6 +9,7 @@ import {
 } from '../engine/game.js';
 import { rowsForBox } from '../engine/geometry.js';
 import { actionableFor, currentFloor } from '../engine/selectors.js';
+import { createAudio } from './audio.js';
 import { createBoardView } from './board.js';
 import { COPY } from './copy.js';
 import {
@@ -16,6 +17,7 @@ import {
   feedbackFor,
   recentFlashes,
 } from './alarm-feedback.js';
+import { vibrate, vibrateForEvent } from './haptics.js';
 import { createHud } from './hud.js';
 import {
   addFlightCover,
@@ -25,6 +27,8 @@ import {
   removeFlightLayer,
 } from './motion.js';
 import { createResultView } from './result.js';
+import { loadSettings, saveSettings, toggleSetting } from './settings.js';
+import { CUE } from './sound-cues.js';
 
 function randomSeed() {
   const cryptoApi = globalThis.crypto;
@@ -58,19 +62,37 @@ export function createApp(root) {
   let animating = false;
   let flashTimes = [];
   let fieldFlashTimer = null;
+  const alarmTicks = new Set();
+  let settings = loadSettings();
+  const audio = createAudio({ getSettings: () => settings });
+  const settingButtons = [...root.querySelectorAll('.setting[data-setting]')];
+
+  root.addEventListener('pointerdown', () => audio.unlock(), { passive: true });
+  root.addEventListener('keydown', () => audio.unlock());
 
   const resultView = createResultView(root, {
-    onNew: () => newRun({ focusBoard: true }),
+    onNew: () => {
+      uiClick();
+      newRun({ focusBoard: true });
+    },
     onView: () => {
+      audio.playCue(CUE.resultOpen);
       if (run) board.focusIndex(currentFloor(run).entryIndex);
+      updateAmbient();
     },
   });
   const hud = createHud(root, {
     onSettings: () => {
-      if (!animating) openDialog(gameSettings);
+      if (!animating) {
+        audio.unlock();
+        audio.playCue(CUE.settingsOpen);
+        openDialog(gameSettings);
+      }
     },
     onSlot: (slot) => {
       if (!run || animating) return;
+      audio.unlock();
+      audio.playCue(CUE.ui);
       hud.say(COPY.slotDescription(slot, run));
     },
   });
@@ -104,39 +126,77 @@ export function createApp(root) {
   setText(root, '#footer-offline', COPY.footerOffline);
   setText(root, '#footer-saved', COPY.footerSaved);
 
+  for (const button of settingButtons) {
+    button.addEventListener('click', () => {
+      togglePlayerSetting(button.dataset.setting);
+    });
+  }
+  syncSettingsUI();
+
   const buildMeta = root
     .querySelector('meta[name="app-build"]')
     ?.getAttribute('content');
   const build = buildMeta && !buildMeta.startsWith('__') ? buildMeta : 'dev';
   setText(root, '#footer-version', COPY.footerVersion(build));
 
-  root.querySelector('#home-start').addEventListener('click', () => startGame());
-  root
-    .querySelector('#home-settings-open')
-    .addEventListener('click', () => openDialog(homeSettings));
-  root
-    .querySelector('#home-settings-close')
-    .addEventListener('click', () => closeDialog(homeSettings));
-  root
-    .querySelector('#game-settings-close')
-    .addEventListener('click', () => closeDialog(gameSettings));
-  root
-    .querySelector('#game-restart')
-    .addEventListener('click', () => askConfirm('restart'));
-  root.querySelector('#game-exit').addEventListener('click', () => askConfirm('exit'));
+  root.querySelector('#home-start').addEventListener('click', () => {
+    audio.unlock();
+    audio.playCue(CUE.start);
+    vibrate(CUE.start, { enabled: settings.haptics, navigatorRef: navigator });
+    startGame();
+  });
+  root.querySelector('#home-settings-open').addEventListener('click', () => {
+    audio.unlock();
+    audio.playCue(CUE.settingsOpen);
+    openDialog(homeSettings);
+  });
+  root.querySelector('#home-settings-close').addEventListener('click', () => {
+    audio.playCue(CUE.settingsClose);
+    closeDialog(homeSettings);
+  });
+  root.querySelector('#game-settings-close').addEventListener('click', () => {
+    audio.playCue(CUE.settingsClose);
+    closeDialog(gameSettings);
+  });
+  root.querySelector('#game-restart').addEventListener('click', () => {
+    audio.playCue(CUE.restartOpen);
+    vibrate(CUE.restartOpen, { enabled: settings.haptics, navigatorRef: navigator });
+    askConfirm('restart');
+  });
+  root.querySelector('#game-exit').addEventListener('click', () => {
+    audio.playCue(CUE.ui);
+    askConfirm('exit');
+  });
 
-  confirmCancel.addEventListener('click', () => closeDialog(confirmDialog));
-  confirmOk.addEventListener('click', () => executeConfirm());
+  confirmCancel.addEventListener('click', () => {
+    audio.playCue(CUE.settingsClose);
+    closeDialog(confirmDialog);
+  });
+  confirmOk.addEventListener('click', () => {
+    executeConfirm();
+  });
   confirmDialog.addEventListener('close', () => {
     pendingConfirm = null;
+    updateAmbient();
   });
+  for (const dialog of [gameSettings, homeSettings, confirmDialog]) {
+    dialog.addEventListener('close', updateAmbient);
+  }
+  root.querySelector('#result').addEventListener('close', updateAmbient);
+  document.addEventListener('visibilitychange', () => {
+    if (document.hidden) audio.setAmbientActive(false);
+    else updateAmbient();
+  });
+  window.addEventListener('pagehide', () => audio.setAmbientActive(false));
 
   function openDialog(dialog) {
     if (!dialog.open) dialog.showModal();
+    updateAmbient();
   }
 
   function closeDialog(dialog) {
     if (dialog.open) dialog.close();
+    updateAmbient();
   }
 
   function askConfirm(kind) {
@@ -151,14 +211,27 @@ export function createApp(root) {
   function executeConfirm() {
     const action = pendingConfirm;
     pendingConfirm = null;
-    closeDialog(confirmDialog);
     if (action === 'restart') {
+      audio.playCue(CUE.restartConfirm);
+      vibrate(CUE.restartConfirm, {
+        enabled: settings.haptics,
+        navigatorRef: navigator,
+      });
+      closeDialog(confirmDialog);
       closeDialog(gameSettings);
       if (gameScreen.hidden) startGame();
       else newRun({ focusBoard: true });
     } else if (action === 'exit') {
+      audio.playCue(CUE.exitHome);
+      vibrate(CUE.exitHome, {
+        enabled: settings.haptics,
+        navigatorRef: navigator,
+      });
+      closeDialog(confirmDialog);
       closeDialog(gameSettings);
       exitToHome();
+    } else {
+      closeDialog(confirmDialog);
     }
   }
 
@@ -172,6 +245,7 @@ export function createApp(root) {
     gameScreen.hidden = true;
     homeScreen.hidden = false;
     root.querySelector('#app').dataset.screen = 'home';
+    updateAmbient();
     root.querySelector('#home-start').focus({ preventScroll: true });
   }
 
@@ -204,9 +278,12 @@ export function createApp(root) {
       seed: randomSeed(),
     });
 
+    alarmTicks.clear();
+    audio.setAlarm(0);
     board.update(run);
     hud.update(run);
     hud.say(COPY.intro);
+    updateAmbient();
     if (focusBoard) board.focusIndex(currentFloor(run).entryIndex);
   }
 
@@ -247,6 +324,85 @@ export function createApp(root) {
     }
   }
 
+  function syncSettingsUI() {
+    for (const button of settingButtons) {
+      const key = button.dataset.setting;
+      if (!key) continue;
+      const on = Boolean(settings[key]);
+      button.disabled = false;
+      button.setAttribute('aria-checked', String(on));
+      button.setAttribute('aria-label', `${COPY[key]}, ${on ? 'on' : 'off'}`);
+    }
+  }
+
+  function togglePlayerSetting(key) {
+    if (!key) return;
+    audio.unlock();
+    const next = !settings[key];
+    const turningOffSound = key === 'sound' && !next;
+    if (turningOffSound) audio.playCue(CUE.toggleOff);
+    settings = toggleSetting(settings, key);
+    saveSettings(settings);
+    syncSettingsUI();
+    audio.applySettings(settings);
+    if (!turningOffSound && settings.sound) {
+      audio.playCue(next ? CUE.toggleOn : CUE.toggleOff);
+    }
+    if (settings.haptics) {
+      vibrate(next ? CUE.toggleOn : CUE.toggleOff, {
+        enabled: true,
+        navigatorRef: navigator,
+      });
+    }
+  }
+
+  function uiClick() {
+    audio.unlock();
+    audio.playCue(CUE.ui);
+  }
+
+  function updateAmbient() {
+    const playing = Boolean(
+      run &&
+        run.phase === PHASE.PLAYING &&
+        !gameScreen.hidden &&
+        !gameSettings.open &&
+        !homeSettings.open &&
+        !confirmDialog.open &&
+        !resultView.isOpen(),
+    );
+    audio.setAmbientActive(playing);
+    audio.setAlarm(run?.alarm ?? 0);
+  }
+
+  function checkAlarmThresholds(event) {
+    if (!event || (event.type !== EVENT.GUARD && event.type !== EVENT.CAMERA)) {
+      return;
+    }
+    for (const [level, cue] of [
+      [90, CUE.alarm90],
+      [60, CUE.alarm60],
+      [30, CUE.alarm30],
+    ]) {
+      if (run.alarm < level || alarmTicks.has(level)) continue;
+      alarmTicks.add(level);
+      audio.playCue(cue, 0.22);
+      vibrate(cue, { enabled: settings.haptics, navigatorRef: navigator });
+    }
+  }
+
+  function eventFeedback(event) {
+    if (!event) return;
+    audio.playCues(event);
+    vibrateForEvent(event, {
+      enabled: settings.haptics,
+      navigatorRef: navigator,
+    });
+    if (event.type === EVENT.FLOOR_ADVANCE) {
+      audio.setAlarm(run.alarm);
+    }
+  }
+
   function alarmFeedback(source) {
     const now = performance.now();
     flashTimes = recentFlashes(flashTimes, now);
@@ -273,6 +429,7 @@ export function createApp(root) {
     run = outcome.run;
     board.update(run);
     hud.update(run);
+    audio.setAlarm(run.alarm);
 
     if (outcome.event) {
       const message = messageFor(outcome.event);
@@ -282,6 +439,8 @@ export function createApp(root) {
       else if (outcome.event.type === EVENT.LOST) {
         alarmFeedback(outcome.event.source === 'camera' ? 'camera' : 'guard');
       }
+      eventFeedback(outcome.event);
+      checkAlarmThresholds(outcome.event);
     }
 
     if (outcome.event?.type === EVENT.FLOOR_ADVANCE) {
@@ -290,6 +449,10 @@ export function createApp(root) {
 
     if (wasPlaying && run.phase !== PHASE.PLAYING) {
       resultView.show(run);
+      audio.playCue(CUE.resultOpen, run.phase === PHASE.WON ? 0.4 : 0.25);
+      updateAmbient();
+    } else {
+      updateAmbient();
     }
   }
 
@@ -318,6 +481,11 @@ export function createApp(root) {
       return;
     }
 
+    audio.playCue(CUE.keyFlight);
+    vibrate(CUE.keyFlight, {
+      enabled: settings.haptics,
+      navigatorRef: navigator,
+    });
     animating = true;
     const layer = createFlightLayer();
     flyIcon(layer, 'key', from, to).then(() => {
@@ -395,10 +563,20 @@ export function createApp(root) {
         return;
       }
       const cover = addFlightCover(layer, targetRect);
+      audio.playCue(CUE.planFlight, delay / 1000);
+      vibrate(CUE.planFlight, {
+        enabled: settings.haptics,
+        navigatorRef: navigator,
+      });
       flights.push(
         flyIcon(layer, name, start, targetRect, { delay }).then(() => {
           cover.remove();
           hud.holdSlot(slot, false);
+          audio.playCue(CUE.planApply);
+          vibrate(CUE.planApply, {
+            enabled: settings.haptics,
+            navigatorRef: navigator,
+          });
         }),
       );
     };
@@ -422,6 +600,7 @@ export function createApp(root) {
 
   function handleTap(index) {
     if (!run || animating) return;
+    audio.unlock();
     const cell = currentFloor(run).cells[index];
     if (!cell) return;
 
@@ -439,6 +618,16 @@ export function createApp(root) {
       !cell.triggered
     ) {
       apply(openCell(run, index));
+      return;
+    }
+
+    if (cell.type === CELL.ENTRY) {
+      audio.playCue(CUE.entry);
+      vibrate(CUE.entry, {
+        enabled: settings.haptics,
+        navigatorRef: navigator,
+      });
+      hud.say(COPY.cellDescription(cell, run));
       return;
     }
 
@@ -460,11 +649,13 @@ export function createApp(root) {
 
   function handleMark(index) {
     if (!run || animating) return;
+    audio.unlock();
     apply(markCell(run, index));
   }
 
   function handleClear(index) {
     if (!run || animating) return;
+    audio.unlock();
     apply(clearMark(run, index));
   }
 
@@ -473,5 +664,7 @@ export function createApp(root) {
   return {
     newRun,
     getRun: () => run,
+    getSettings: () => ({ ...settings }),
+    getAudioState: () => audio.getState(),
   };
 }

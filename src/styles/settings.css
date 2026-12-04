@@ -79,12 +79,16 @@
   font-family: var(--font-sans);
   font-size: 13px;
   text-align: left;
-  cursor: default;
+  cursor: pointer;
 }
 
 .setting:disabled {
   opacity: 0.55;
   cursor: default;
+}
+
+.setting:not(:disabled):hover .switch {
+  border-color: var(--ink);
 }
 
 .setting__label {
