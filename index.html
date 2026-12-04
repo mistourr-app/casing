@@ -1,0 +1,172 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="color-scheme" content="light">
+  <meta name="theme-color" content="#f3ecdf">
+  <meta name="description" content="A three-floor heist. Find keys and plans, crack three safes and escape before the alarm hits 100.">
+  <meta name="app-env" content="production">
+  <meta name="app-build" content="5b83fb1761">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-title" content="Casing">
+  <meta name="apple-mobile-web-app-status-bar-style" content="default">
+  <title>Casing</title>
+
+  <link rel="manifest" href="./manifest.webmanifest">
+  <link rel="icon" href="./assets/icons/favicon.svg" type="image/svg+xml">
+  <link rel="apple-touch-icon" href="./assets/icons/apple-touch-icon.png">
+  <link rel="stylesheet" href="./src/styles/tokens.css">
+  <link rel="stylesheet" href="./src/styles/base.css">
+  <link rel="stylesheet" href="./src/styles/layout.css">
+  <link rel="stylesheet" href="./src/styles/home.css">
+  <link rel="stylesheet" href="./src/styles/hud.css">
+  <link rel="stylesheet" href="./src/styles/board.css">
+  <link rel="stylesheet" href="./src/styles/settings.css">
+  <link rel="stylesheet" href="./src/styles/motion.css">
+  <link rel="stylesheet" href="./src/styles/result.css">
+</head>
+<body>
+  <div id="app" class="app" data-screen="home">
+    <section id="home-screen" class="home">
+      <h1 id="home-brand" class="home__brand"></h1>
+      <div class="home__actions">
+        <button id="home-start" class="button button--primary" type="button"></button>
+        <button id="home-settings-open" class="button" type="button"></button>
+      </div>
+    </section>
+
+    <section id="game-screen" class="game" hidden>
+      <header id="hud" class="hud">
+        <div class="hud__top">
+          <p class="hud__stats">
+            <span id="floor-value"></span>
+            <span class="hud__dot" aria-hidden="true">·</span>
+            <span id="alarm-value"></span>
+            <span class="hud__dot" aria-hidden="true">·</span>
+            <span id="artifact-stat" class="hud__artifacts" role="img">
+              <span id="artifact-label" class="hud__artifact-label"></span>
+              <span id="artifact-pips" class="artifact-pips" aria-hidden="true">
+                <span></span><span></span><span></span>
+              </span>
+            </span>
+          </p>
+          <button id="game-settings-open" class="icon-button" type="button">
+            <span class="hamburger" aria-hidden="true">
+              <span></span><span></span><span></span>
+            </span>
+          </button>
+        </div>
+
+        <div id="slots" class="slots" role="group">
+          <button id="slot-key" class="slot" type="button">
+            <span id="slot-key-icon" class="slot__icon" aria-hidden="true"></span>
+            <span id="slot-key-label" class="slot__label"></span>
+          </button>
+          <button id="slot-object" class="slot" type="button">
+            <span id="slot-object-icon" class="slot__icon" aria-hidden="true"></span>
+            <span id="slot-object-label" class="slot__label"></span>
+          </button>
+          <button id="slot-enemy" class="slot" type="button">
+            <span id="slot-enemy-icon" class="slot__icon" aria-hidden="true"></span>
+            <span id="slot-enemy-label" class="slot__label"></span>
+          </button>
+        </div>
+
+        <p id="notice" class="notice" aria-live="polite" aria-atomic="true"></p>
+      </header>
+
+      <main class="field">
+        <div id="grid" class="grid" role="group"></div>
+      </main>
+    </section>
+  </div>
+
+  <dialog id="game-settings" class="sheet" aria-labelledby="game-settings-title">
+    <div class="sheet__panel">
+      <header class="sheet__head">
+        <h2 id="game-settings-title" class="sheet__title"></h2>
+        <button id="game-settings-close" class="button" type="button"></button>
+      </header>
+      <div class="settings">
+        <button class="setting" type="button" role="switch" aria-checked="false" disabled>
+          <span id="game-sound" class="setting__label"></span>
+          <span class="switch" aria-hidden="true"><span class="switch__knob"></span></span>
+        </button>
+        <button class="setting" type="button" role="switch" aria-checked="false" disabled>
+          <span id="game-music" class="setting__label"></span>
+          <span class="switch" aria-hidden="true"><span class="switch__knob"></span></span>
+        </button>
+        <button class="setting" type="button" role="switch" aria-checked="false" disabled>
+          <span id="game-haptics" class="setting__label"></span>
+          <span class="switch" aria-hidden="true"><span class="switch__knob"></span></span>
+        </button>
+      </div>
+      <div class="sheet__actions">
+        <button id="game-restart" class="button" type="button"></button>
+        <button id="game-exit" class="button" type="button"></button>
+      </div>
+    </div>
+  </dialog>
+
+  <dialog id="home-settings" class="sheet" aria-labelledby="home-settings-title">
+    <div class="sheet__panel">
+      <header class="sheet__head">
+        <h2 id="home-settings-title" class="sheet__title"></h2>
+        <button id="home-settings-close" class="button" type="button"></button>
+      </header>
+      <div class="settings">
+        <button class="setting" type="button" role="switch" aria-checked="false" disabled>
+          <span id="home-sound" class="setting__label"></span>
+          <span class="switch" aria-hidden="true"><span class="switch__knob"></span></span>
+        </button>
+        <button class="setting" type="button" role="switch" aria-checked="false" disabled>
+          <span id="home-music" class="setting__label"></span>
+          <span class="switch" aria-hidden="true"><span class="switch__knob"></span></span>
+        </button>
+        <button class="setting" type="button" role="switch" aria-checked="false" disabled>
+          <span id="home-haptics" class="setting__label"></span>
+          <span class="switch" aria-hidden="true"><span class="switch__knob"></span></span>
+        </button>
+      </div>
+      <footer class="app-footer">
+        <p id="footer-no-account"></p>
+        <p id="footer-offline"></p>
+        <p id="footer-version"></p>
+        <p id="footer-saved"></p>
+      </footer>
+    </div>
+  </dialog>
+
+  <dialog id="confirm" class="sheet sheet--confirm" aria-labelledby="confirm-title" aria-describedby="confirm-text">
+    <div class="sheet__panel">
+      <h2 id="confirm-title" class="sheet__title"></h2>
+      <p id="confirm-text" class="sheet__text"></p>
+      <div class="sheet__actions">
+        <button id="confirm-cancel" class="button" type="button"></button>
+        <button id="confirm-ok" class="button button--solid" type="button"></button>
+      </div>
+    </div>
+  </dialog>
+
+  <dialog id="result" class="result" aria-labelledby="result-title" aria-describedby="result-text result-reason">
+    <div class="result__card">
+      <div id="result-kicker" class="result__kicker"></div>
+      <h2 id="result-title" class="result__title"></h2>
+      <p id="result-text" class="result__text"></p>
+      <p id="result-reason" class="result__reason" hidden></p>
+      <div class="result__actions">
+        <button id="result-view" class="button" type="button"></button>
+        <button id="result-new" class="button button--solid" type="button"></button>
+      </div>
+    </div>
+  </dialog>
+
+  <noscript>
+    <p class="noscript">This heist needs JavaScript.</p>
+  </noscript>
+
+  <script type="module" src="./src/main.js"></script>
+</body>
+</html>

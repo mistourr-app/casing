@@ -1,0 +1,95 @@
+.app {
+  width: 100%;
+  max-width: 430px;
+  height: 100%;
+  margin: 0 auto;
+  padding:
+    max(8px, env(safe-area-inset-top))
+    max(var(--pad), env(safe-area-inset-right))
+    max(8px, env(safe-area-inset-bottom))
+    max(var(--pad), env(safe-area-inset-left));
+  overflow: hidden;
+  background: var(--paper);
+}
+
+@media (min-width: 460px) {
+  .app {
+    border-left: 1px solid rgba(37, 35, 31, 0.1);
+    border-right: 1px solid rgba(37, 35, 31, 0.1);
+    box-shadow: 0 0 62px rgba(37, 35, 31, 0.12);
+  }
+}
+
+.home,
+.game {
+  width: 100%;
+  height: 100%;
+  min-height: 0;
+}
+
+.game {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.field {
+  position: relative;
+  flex: 1 1 auto;
+  min-height: 0;
+  display: grid;
+  place-items: center;
+  overflow: hidden;
+}
+
+.field::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: 5;
+  opacity: 0;
+  pointer-events: none;
+}
+
+.field.is-alarm-strong {
+  --alarm-flash: rgba(163, 49, 38, 0.42);
+  --alarm-duration: 300ms;
+}
+
+.field.is-alarm-soft {
+  --alarm-flash: rgba(163, 49, 38, 0.24);
+  --alarm-duration: 220ms;
+}
+
+.field.is-alarm-flash::after {
+  background: var(--alarm-flash, rgba(163, 49, 38, 0.3));
+  box-shadow: inset 0 0 0 2px var(--danger);
+  animation: field-alarm-flash var(--alarm-duration, 280ms) ease-out;
+}
+
+@keyframes field-alarm-flash {
+  0% {
+    opacity: 0;
+  }
+  15% {
+    opacity: 1;
+  }
+  100% {
+    opacity: 0;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .field.is-alarm-flash::after {
+    animation: none;
+    opacity: 1;
+    background: transparent;
+    box-shadow: inset 0 0 0 3px var(--danger);
+  }
+}
+
+@media (max-width: 379px) {
+  :root {
+    --pad: 9px;
+  }
+}

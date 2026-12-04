@@ -1,0 +1,166 @@
+.sheet {
+  position: fixed;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  max-width: none;
+  max-height: none;
+  margin: 0;
+  padding: 16px;
+  border: 0;
+  background: transparent;
+  color: var(--ink);
+  overflow: hidden;
+}
+
+.sheet[open] {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.sheet::backdrop {
+  background: rgba(28, 25, 20, 0.48);
+}
+
+.sheet__panel {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  width: min(100%, 360px);
+  max-height: 100%;
+  margin: 0;
+  padding: 18px;
+  overflow: hidden;
+  border: 1px solid var(--ink);
+  border-top: 3px solid var(--gold);
+  background: var(--paper);
+}
+
+.sheet__head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.sheet__title {
+  margin: 0;
+  font-size: 22px;
+  font-weight: 700;
+  letter-spacing: -0.01em;
+  line-height: 1.1;
+}
+
+.sheet__text {
+  margin: 0;
+  color: var(--muted);
+  font-size: 13px;
+  line-height: 1.45;
+}
+
+.settings {
+  display: flex;
+  flex-direction: column;
+  border-top: 1px solid var(--line);
+}
+
+.setting {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  min-height: 44px;
+  padding: 0;
+  border: 0;
+  border-bottom: 1px solid var(--line);
+  background: transparent;
+  color: var(--ink);
+  font-family: var(--font-sans);
+  font-size: 13px;
+  text-align: left;
+  cursor: default;
+}
+
+.setting:disabled {
+  opacity: 0.55;
+  cursor: default;
+}
+
+.setting__label {
+  font-weight: 500;
+}
+
+.switch {
+  position: relative;
+  display: block;
+  flex: 0 0 auto;
+  width: 40px;
+  height: 24px;
+  border: 1px solid var(--line-strong);
+  border-radius: 0;
+  background: transparent;
+}
+
+.switch__knob {
+  position: absolute;
+  top: 4px;
+  left: 4px;
+  width: 14px;
+  height: 14px;
+  border-radius: 0;
+  background: var(--line-strong);
+}
+
+.setting[aria-checked="true"] .switch {
+  border-color: var(--ink);
+  background: var(--ink);
+}
+
+.setting[aria-checked="true"] .switch__knob {
+  left: 22px;
+  background: var(--paper);
+}
+
+.sheet__actions {
+  display: flex;
+  gap: 8px;
+}
+
+.sheet__actions .button {
+  flex: 1 1 0;
+}
+
+.app-footer {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding-top: 10px;
+  border-top: 1px solid var(--line);
+  color: var(--muted);
+  font-size: 10px;
+  line-height: 1.5;
+}
+
+.app-footer p {
+  margin: 0;
+}
+
+.sheet--confirm .sheet__panel {
+  width: min(100%, 320px);
+}
+
+@media (max-width: 379px) {
+  .sheet {
+    padding: 12px;
+  }
+
+  .sheet__panel {
+    gap: 12px;
+    padding: 16px;
+  }
+
+  .sheet__title {
+    font-size: 20px;
+  }
+}

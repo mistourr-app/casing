@@ -1,0 +1,24 @@
+:root {
+  color-scheme: light;
+
+  --paper: #f3ecdf;
+  --paper-2: #e9dfcf;
+  --paper-3: #fbf7ee;
+  --ink: #25231f;
+  --muted: #675f52;
+  --line: #d1c6b3;
+  --line-strong: #b9ad97;
+  --gold: #85672a;
+  --gold-soft: rgba(133, 103, 42, 0.13);
+  --danger: #a33126;
+  --gold-ink: #fff8ed;
+  --overlay: rgba(28, 25, 20, 0.48);
+
+  --pad: 10px;
+  --hairline: 1px;
+  --duration: 140ms;
+  --ease: cubic-bezier(0.22, 0.61, 0.36, 1);
+
+  --font-sans: ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif;
+  --font-mono: ui-monospace, "SFMono-Regular", Consolas, "Liberation Mono", monospace;
+}
