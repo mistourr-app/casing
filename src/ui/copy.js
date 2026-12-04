@@ -34,8 +34,10 @@ export const COPY = Object.freeze({
   start: 'Start',
   settings: 'Settings',
 
-  floor: (floor, total) => `Floor ${floor}/${total}`,
-  alarm: (alarm, max) => `Alarm ${alarm}/${max}`,
+  floorLabel: 'Floor',
+  floorValue: (floor, total) => `${floor}/${total}`,
+  alarmLabel: 'Alarm',
+  alarmValue: (alarm, max) => `${alarm}/${max}`,
   artifactLabel: 'Artifacts',
   artifactAria: (count) => `Artifacts ${count} of ${ARTIFACTS_PER_FLOOR}`,
   inventoryLabel: 'Inventory',

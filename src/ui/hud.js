@@ -8,7 +8,9 @@ import { createIcon } from './icons.js';
  */
 export function createHud(root, { onSettings, onSlot } = {}) {
   const refs = {
+    floorLabel: root.querySelector('#floor-label'),
     floor: root.querySelector('#floor-value'),
+    alarmLabel: root.querySelector('#alarm-label'),
     alarm: root.querySelector('#alarm-value'),
     artifactStat: root.querySelector('#artifact-stat'),
     artifactLabel: root.querySelector('#artifact-label'),
@@ -42,6 +44,8 @@ export function createHud(root, { onSettings, onSlot } = {}) {
 
   refs.settings.setAttribute('aria-label', COPY.settingsLabel);
   refs.settings.addEventListener('click', () => onSettings?.());
+  refs.floorLabel.textContent = COPY.floorLabel;
+  refs.alarmLabel.textContent = COPY.alarmLabel;
   refs.artifactLabel.textContent = COPY.artifactLabel;
   refs.notice.textContent = COPY.intro;
 
@@ -68,8 +72,11 @@ export function createHud(root, { onSettings, onSlot } = {}) {
   function update(run) {
     const sameRun = previousSeed === run.seed;
     const floor = run.floors[run.floorIndex];
-    refs.floor.textContent = COPY.floor(run.floorIndex + 1, run.floors.length);
-    refs.alarm.textContent = COPY.alarm(run.alarm, run.alarmMax);
+    refs.floor.textContent = COPY.floorValue(
+      run.floorIndex + 1,
+      run.floors.length,
+    );
+    refs.alarm.textContent = COPY.alarmValue(run.alarm, run.alarmMax);
     refs.artifactStat.setAttribute(
       'aria-label',
       COPY.artifactAria(floor.artifactsTaken),

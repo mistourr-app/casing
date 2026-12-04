@@ -165,6 +165,7 @@ export function createBoardView({ mount, boardLabel, onTap, onMark, onClear }) {
         setIcon(button, value, iconForCell(cell));
         value.hidden = false;
         if (showsCornerNumber(cell)) {
+          button.classList.add('has-corner');
           corner.textContent = String(cell.adjacent);
           corner.hidden = false;
         }

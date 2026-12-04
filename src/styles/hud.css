@@ -16,18 +16,38 @@
 .hud__stats {
   display: flex;
   align-items: baseline;
-  gap: 6px;
+  gap: 5px;
   min-width: 0;
   margin: 0;
-  overflow: hidden;
+  overflow: visible;
   color: var(--ink);
   font-family: var(--font-sans);
-  font-size: clamp(13px, 3.8vw, 15px);
+  font-size: 13px;
   font-weight: 600;
+  letter-spacing: -0.01em;
+  line-height: 1.15;
+  white-space: nowrap;
+}
+
+.hud__stat {
+  display: inline-flex;
+  align-items: baseline;
+  gap: 4px;
+  min-width: 0;
+}
+
+.hud__stat-label {
+  color: var(--muted);
+  font-size: 12px;
+  font-weight: 500;
+  letter-spacing: 0;
+}
+
+.hud__stat-value {
+  font-size: 17px;
+  font-weight: 700;
   font-variant-numeric: tabular-nums;
   letter-spacing: -0.01em;
-  line-height: 1.1;
-  white-space: nowrap;
 }
 
 .hud__dot {
@@ -86,7 +106,7 @@
 .hud__artifacts {
   display: inline-flex;
   align-items: center;
-  gap: 6px;
+  gap: 4px;
   min-width: 0;
 }
 
@@ -158,7 +178,7 @@
   background: transparent;
   color: var(--muted);
   font-family: var(--font-sans);
-  font-size: 10px;
+  font-size: 12px;
   font-weight: 500;
   letter-spacing: 0;
   text-transform: none;
@@ -219,12 +239,12 @@
 }
 
 .notice {
-  min-height: 18px;
+  min-height: 20px;
   margin: 0;
   overflow: hidden;
   color: var(--muted);
   font-family: var(--font-sans);
-  font-size: 12px;
+  font-size: 14px;
   font-weight: 400;
   letter-spacing: 0;
   line-height: 1.35;
@@ -238,16 +258,68 @@
   }
 
   .hud__stats {
-    gap: 4px;
+    gap: 3px;
+  }
+
+  .hud__stat {
+    gap: 3px;
   }
 
   .slot {
     gap: 4px;
     padding: 0 4px;
-    font-size: 9px;
+    font-size: 11px;
+  }
+}
+
+/* 200% reflow: stack each label over its value so the header still fits. */
+@media (max-width: 300px) {
+  .hud__stats {
+    display: grid;
+    grid-template-columns: auto auto minmax(0, 1fr);
+    gap: 0 4px;
+    width: 100%;
+  }
+
+  .hud__dot {
+    display: none;
+  }
+
+  .hud__stat {
+    flex-direction: column;
+    gap: 0;
+  }
+
+  .hud__stat-value {
+    font-size: 16px;
+    line-height: 1.1;
+  }
+
+  .hud__artifacts {
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 2px;
+  }
+
+  .slot {
+    min-height: 48px;
+  }
+
+  .slot__icon {
+    display: none;
+  }
+
+  .slot__label {
+    white-space: normal;
+    line-height: 1.15;
+    text-overflow: clip;
   }
 
   .notice {
-    font-size: 11.5px;
+    display: -webkit-box;
+    overflow: hidden;
+    white-space: normal;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 2;
   }
 }

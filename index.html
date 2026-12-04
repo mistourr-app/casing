@@ -7,7 +7,7 @@
   <meta name="theme-color" content="#f3ecdf">
   <meta name="description" content="A three-floor heist. Find keys and plans, crack three safes and escape before the alarm hits 100.">
   <meta name="app-env" content="production">
-  <meta name="app-build" content="af66eab9ff">
+  <meta name="app-build" content="ef4f50398a">
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-title" content="Casing">
@@ -41,12 +41,18 @@
       <header id="hud" class="hud">
         <div class="hud__top">
           <p class="hud__stats">
-            <span id="floor-value"></span>
+            <span class="hud__stat">
+              <span id="floor-label" class="hud__stat-label"></span>
+              <span id="floor-value" class="hud__stat-value"></span>
+            </span>
             <span class="hud__dot" aria-hidden="true">·</span>
-            <span id="alarm-value"></span>
+            <span class="hud__stat">
+              <span id="alarm-label" class="hud__stat-label"></span>
+              <span id="alarm-value" class="hud__stat-value"></span>
+            </span>
             <span class="hud__dot" aria-hidden="true">·</span>
             <span id="artifact-stat" class="hud__artifacts" role="img">
-              <span id="artifact-label" class="hud__artifact-label"></span>
+              <span id="artifact-label" class="hud__stat-label"></span>
               <span id="artifact-pips" class="artifact-pips" aria-hidden="true">
                 <span></span><span></span><span></span>
               </span>
