@@ -22,6 +22,16 @@ import {
 import { colOf, indexOf, neighbors, rowOf } from './geometry.js';
 import { hashSeed, mulberry32, nextInt, shuffle } from './rng.js';
 
+const NUMBERED_TYPES = new Set([
+  CELL.EMPTY,
+  CELL.ENTRY,
+  CELL.EXIT,
+  CELL.KEY,
+  CELL.ARTIFACT,
+  CELL.SAFE,
+  CELL.PLAN,
+]);
+
 /**
  * @typedef {Object} Cell
  * @property {string} type
@@ -238,7 +248,7 @@ export function generateFloor({
 
   for (let index = 0; index < total; index += 1) {
     const cell = cells[index];
-    if (cell.type === CELL.EMPTY || cell.type === CELL.ENTRY || cell.type === CELL.EXIT) {
+    if (NUMBERED_TYPES.has(cell.type)) {
       cell.adjacent = countDanger(cells, index, cols, rows);
     }
   }

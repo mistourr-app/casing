@@ -19,6 +19,15 @@ const ICON_FOR_TYPE = {
   [CELL.SAFE]: 'safe',
 };
 
+const CORNER_NUMBER_TYPES = new Set([
+  CELL.ENTRY,
+  CELL.EXIT,
+  CELL.KEY,
+  CELL.ARTIFACT,
+  CELL.SAFE,
+  CELL.PLAN,
+]);
+
 function iconForCell(cell) {
   if (cell.type === CELL.PLAN) {
     return cell.planType === PLAN_TYPE.GUARD ? 'enemyPlan' : 'objectPlan';
@@ -147,7 +156,7 @@ export function createBoardView({ mount, boardLabel, onTap, onMark, onClear }) {
         button.classList.add(actionable ? 'is-active' : 'is-passive');
         setIcon(button, value, iconForCell(cell));
         value.hidden = false;
-        if (cell.type === CELL.ENTRY || cell.type === CELL.EXIT) {
+        if (CORNER_NUMBER_TYPES.has(cell.type)) {
           corner.textContent = String(cell.adjacent);
           corner.hidden = false;
         }

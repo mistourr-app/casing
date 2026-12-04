@@ -15,6 +15,10 @@ function nearby(count) {
   return count === 0 ? 'No threats nearby.' : `${count} ${threatWord(count)} nearby.`;
 }
 
+function threatsNearby(count) {
+  return `${count} threats nearby`;
+}
+
 export function planName(type) {
   return type === PLAN_TYPE.GUARD ? 'enemy plan' : 'object plan';
 }
@@ -159,14 +163,22 @@ export const COPY = Object.freeze({
     if (cell.type === CELL.CAMERA) {
       return `${base}, camera${cell.triggered ? ', already triggered' : ', active'}`;
     }
-    if (cell.type === CELL.KEY) return `${base}, key`;
-    if (cell.type === CELL.PLAN) return `${base}, ${planName(cell.planType)}`;
-    if (cell.type === CELL.ARTIFACT) return `${base}, artifact collected`;
+    if (cell.type === CELL.KEY) {
+      return `${base}, key, ${threatsNearby(cell.adjacent)}`;
+    }
+    if (cell.type === CELL.PLAN) {
+      return `${base}, ${planName(cell.planType)}, ${threatsNearby(cell.adjacent)}`;
+    }
+    if (cell.type === CELL.ARTIFACT) {
+      return `${base}, artifact collected, ${threatsNearby(cell.adjacent)}`;
+    }
     if (cell.type === CELL.SAFE) {
-      if (cell.taken) return `${base}, safe, empty`;
+      if (cell.taken) {
+        return `${base}, safe, empty, ${threatsNearby(cell.adjacent)}`;
+      }
       return actionable
-        ? `${base}, safe, ready to open`
-        : `${base}, locked safe, key required`;
+        ? `${base}, safe, ready to open, ${threatsNearby(cell.adjacent)}`
+        : `${base}, locked safe, key required, ${threatsNearby(cell.adjacent)}`;
     }
     if (cell.type === CELL.ENTRY) return `${base}, entry`;
     if (cell.type === CELL.EXIT) {

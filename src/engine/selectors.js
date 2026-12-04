@@ -74,7 +74,13 @@ export function cellView(run, index) {
     actionable: actionableFor(run, index),
     number:
       cell.revealed &&
-      (cell.type === CELL.EMPTY || cell.type === CELL.ENTRY || cell.type === CELL.EXIT)
+      (cell.type === CELL.EMPTY ||
+        cell.type === CELL.ENTRY ||
+        cell.type === CELL.EXIT ||
+        cell.type === CELL.KEY ||
+        cell.type === CELL.ARTIFACT ||
+        cell.type === CELL.SAFE ||
+        cell.type === CELL.PLAN)
         ? cell.adjacent
         : null,
   };
