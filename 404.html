@@ -1,0 +1,19 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Redirecting&hellip;</title>
+<script>
+(function () {
+  var oldSlug = "/casing/";
+  var path = window.location.pathname;
+  var idx = path.indexOf(oldSlug);
+  var rest = idx >= 0 ? path.slice(idx + oldSlug.length) : "";
+  window.location.replace("https://mistourr-app.github.io/heist/" + rest);
+})();
+</script>
+</head>
+<body>
+<p>Redirecting&hellip;</p>
+</body>
+</html>
